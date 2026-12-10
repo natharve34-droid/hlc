@@ -1,8 +1,0 @@
-Bundled third-party libraries (loaded only from this folder; never from a CDN).
-Source: npm registry, downloaded 2026-12-10. Verify with: sha256sum *.js
-
-FILE                     VERSION    SHA-256
-msal-browser.min.js      4.30.0     2b580165064a6a4ec041ebd44832299172688a23a42c3b81d65314799dba04eb
-exceljs.min.js           4.4.0      7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9
-xlsx.full.min.js         0.18.5     c9506197caf809a075b6dee1da0d36fb19da7158ffe8a88e7b0c96c5d8623c99
-jszip.min.js             3.10.2     7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1
