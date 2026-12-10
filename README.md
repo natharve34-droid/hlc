@@ -3,8 +3,8 @@
 A static web app (GitHub Pages) for running loop checks on site from phones and laptops. Two or more testers enter
 readings as they go, see each other's progress live, and plan which loops are tested on which day and by whom.
 
-- **Sign-in:** Microsoft work account (MSAL.js, redirect flow).
-- **Data:** one formatted `.xlsx` per project in OneDrive/SharePoint, read and written via Microsoft Graph.
+- **Sign-in:** personal Microsoft (Outlook) accounts by default, or work accounts (`accountType` in `js/config.js`). MSAL.js, redirect flow.
+- **Data:** one formatted `.xlsx` per project in the owner's OneDrive, read and written via Microsoft Graph.
   There's no backend, no database, and no other cloud service.
 - **Access control:** normal OneDrive file sharing (the in-app "Share with tester" button sends a Graph invite with edit rights).
 - **Offline:** the project and every unsynced change are kept in IndexedDB on the device and pushed when the connection returns.
@@ -25,7 +25,7 @@ readings as they go, see each other's progress live, and plan which loops are te
 ## Files
 ```
 index.html            page shell
-js/config.js          ← CONFIG (client ID, tenant ID, folder name, timings)
+js/config.js          ← CONFIG (client ID, account type, folder name, timings)
 js/auth.js            MSAL sign-in
 js/graph.js           Microsoft Graph calls
 js/sync.js            poll / pull / merge / push / offline queue

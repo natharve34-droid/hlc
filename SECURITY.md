@@ -10,13 +10,13 @@ Result: **43 of 43 checks passed.**
 | Host | Why | When |
 |---|---|---|
 | Your GitHub Pages site (`YOURNAME.github.io`) | Loads the app's own files (HTML/JS/CSS/icons) | Opening the app |
-| `login.microsoftonline.com` (your tenant ID in the path) | Microsoft sign-in and tokens (MSAL, Authorization Code + PKCE, no secret) | Sign-in / token refresh |
+| `login.microsoftonline.com/consumers` (personal accounts) | Microsoft sign-in and tokens (MSAL, Authorization Code + PKCE, no secret). The Microsoft sign-in page may pass through `login.live.com`. | Sign-in / token refresh |
 | `graph.microsoft.com` | Reads and saves the project Excel file, lists your project folder, "shared with me", share invite | While a project is open, and on the Projects page |
-| `*.sharepoint.com` (in practice `rbe-my.sharepoint.com` / `rbe.sharepoint.com`) | Downloads the Excel file from the pre-authenticated link Graph returns | When the file has changed |
+| OneDrive file hosts: `*.files.1drv.com` / `*.microsoftpersonalcontent.com` (personal OneDrive), `*.sharepoint.com` (only used with work accounts) | Downloads the Excel file from the pre-authenticated link Graph returns | When the file has changed |
 
 Nothing else. There is no analytics, telemetry, fonts, CDN, error reporting, update check, or any connection to
 Anthropic/Claude or any third party. Measured in the test: across a full two-user session, the only hosts contacted were the
-app's own site, `graph.microsoft.com` and SharePoint. Sign-in adds `login.microsoftonline.com`.
+app's own site, `graph.microsoft.com` and the OneDrive file host. Sign-in adds `login.microsoftonline.com`.
 
 The Microsoft sign-in page itself, on Microsoft's domain, loads Microsoft's own resources. That's Microsoft's page, not this app.
 
@@ -27,8 +27,9 @@ The Microsoft sign-in page itself, on Microsoft's domain, loads Microsoft's own 
 ```
 default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
 manifest-src 'self'; worker-src 'self';
-connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.sharepoint.com;
-frame-src 'self' https://login.microsoftonline.com; base-uri 'none'; form-action 'none'; object-src 'none'
+connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com
+            https://*.files.1drv.com https://*.microsoftpersonalcontent.com https://*.sharepoint.com;
+frame-src 'self' https://login.microsoftonline.com https://login.live.com; base-uri 'none'; form-action 'none'; object-src 'none'
 ```
 
 Verified in the test:
@@ -48,8 +49,8 @@ Also in place:
 |---|---|
 | **Graph allow-list:** only 8 exact request shapes (method + path pattern) can be sent. Anything else is refused before it leaves. | `js/graph.js` `ALLOWED` |
 | **Drive/item ID check:** link parameters must be plain IDs. A crafted link such as `?drive=../../me` is rejected, and no request is made (tested). | `js/graph.js`, `js/app.js` |
-| **Download host check:** the file is only downloaded over `https` from `*.sharepoint.com`, or only from the hosts in `sharePointHosts` if you set them in config. | `js/graph.js` |
-| **Pasted links:** only `https` OneDrive/SharePoint links are accepted. | `js/graph.js` |
+| **Download host check:** the file is only downloaded over `https` from Microsoft's OneDrive file hosts listed above. | `js/graph.js` |
+| **Pasted links:** only `https` OneDrive links (`1drv.ms`, `onedrive.live.com`, SharePoint) are accepted. | `js/graph.js` |
 | **Untrusted-file sanitiser:** everything read from the Excel file or the device cache is cleaned before use. IDs must be `[A-Za-z0-9_-]` and not `__proto__`/`constructor`. Enums are whitelisted, numbers forced to numbers, control characters stripped, lengths capped. | `js/model.js` `sanitizeProject` |
 | **HTML escaping:** all file-derived text shown on screen is escaped. A crafted file with `<script>`, `onerror=`, `onload=` and `"` break-outs produced **no** executable element (tested). | `js/ui.js` |
 | **No Excel formulas:** everything typed is written as text. `=HYPERLINK(...)` stays text (tested). | `js/workbook.js` |
@@ -63,7 +64,7 @@ Also in place:
 ## 4. Who can get at the data
 
 - The project data lives **only** in the project Excel file in your OneDrive, plus a working copy on each device that opened it.
-- Reading it needs a Microsoft sign-in to **the RBE tenant**. The app is single-tenant, so personal accounts and other companies' accounts can't sign in. It also needs OneDrive permission on **that file**, which only you grant by sharing.
+- Reading it needs a sign-in to a Microsoft account that has OneDrive permission on **that file**. Only you grant that, by sharing it with your coworker's account. The app is set to personal Microsoft accounts only, so work/school accounts can't sign in.
 - The app's web page is public (GitHub Pages), but it's just code. Without an RBE sign-in and file access it can show nothing.
 - Tokens can only be issued to the exact redirect address you register in Azure. Another website can't use this app registration to get tokens.
 - Neither Claude nor Anthropic has, or ever had, any access: there's no credential, endpoint or connection to Anthropic in the code, and the app has never been connected to your tenant.
@@ -72,7 +73,9 @@ Also in place:
 
 | Risk | Detail | Mitigation |
 |---|---|---|
-| Broad Graph permission | `Files.ReadWrite.All` is the only Microsoft permission that lets a colleague open a file **shared from your** OneDrive. Technically it lets the app touch any file the signed-in user can access. The code limits what's actually done (allow-list above). | Keep the repository under your control. Review any change before committing. Optionally restrict who can use the app: Entra › Enterprise applications › *RBE Site Loop Check* › Properties › **Assignment required = Yes**, then add only yourself and your colleague under Users and groups. |
+| Broad Graph permission | `Files.ReadWrite.All` is the only Microsoft permission that lets your coworker open a file **shared from your** OneDrive. Technically it lets the app touch any file the signed-in user can access. The code limits what's actually done (allow-list above). | Keep the repository under your control. Review any change before committing. |
+| Personal accounts | No administrator, audit log or sign-in policy: each Outlook account's password is the only lock. Anyone with a Microsoft account can sign in to the app, but sees only their own OneDrive. | Both users: turn on two-step verification on the Microsoft account. Share the project file only with your coworker. |
+| Client data location | The project data is in a personal OneDrive. | Check this is acceptable under your client or employer agreements. |
 | Device copy | The working copy of the project sits unencrypted in the browser's storage (IndexedDB) on each phone/laptop, like any offline web app. | Use a screen lock on phones. Use "Sign out" › "delete data" on shared devices. |
 | Tokens in browser storage | MSAL keeps sign-in tokens in `localStorage` so you stay signed in. A script-injection bug could steal them. | The CSP and escaping above block script injection, and that was tested. |
 | Public code | The repository is public, so anyone can read the code (not the data). The client ID and tenant ID aren't secrets. | Private GitHub Pages needs GitHub Enterprise Cloud. |
